@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Anime Downloader{% endblock %}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f0f17; color: #e0e0f0; min-height: 100vh; }
+    a { color: #7c5cbf; text-decoration: none; }
+    a:hover { color: #a98fe0; text-decoration: underline; }
+
+    /* Nav */
+    nav { background: #17172a; padding: 14px 24px; display: flex; align-items: center; gap: 20px; border-bottom: 1px solid #2a2a45; }
+    nav a.brand { font-size: 1.3rem; font-weight: bold; color: #a98fe0; letter-spacing: 1px; }
+    .search-form { display: flex; gap: 8px; flex: 1; max-width: 500px; }
+    .search-form input { flex: 1; padding: 8px 14px; border-radius: 8px; border: 1px solid #3a3a5c; background: #0f0f1f; color: #e0e0f0; font-size: 1rem; }
+    .search-form input:focus { outline: none; border-color: #7c5cbf; }
+    .search-form button { padding: 8px 18px; background: #5a3faa; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+    .search-form button:hover { background: #7c5cbf; }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+
+    /* Cards grid */
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; }
+    .anime-card { display: flex; flex-direction: column; background: #17172a; border: 1px solid #252542; border-radius: 10px; overflow: hidden; transition: transform .2s, border-color .2s; text-decoration: none; }
+    .anime-card:hover { transform: translateY(-4px); border-color: #5a3faa; text-decoration: none; }
+    .anime-card img { display: block; width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #1e1e35; }
+    .anime-card .info { padding: 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+    .anime-card .title { font-weight: 600; font-size: .9rem; color: #e0e0f0; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .badge { display: inline-block; align-self: flex-start; padding: 2px 8px; border-radius: 4px; font-size: .75rem; background: #2a2a45; color: #a98fe0; }
+
+    /* Episode list */
+    .ep-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+    .ep-btn { display: block; padding: 10px; text-align: center; background: #1e1e35; border-radius: 8px; color: #c0b8f0; font-weight: 600; transition: background .2s; }
+    .ep-btn:hover { background: #5a3faa; color: white; }
+
+    /* Download table */
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #2a2a45; }
+    th { background: #1e1e35; color: #a98fe0; font-weight: 600; }
+    tr:hover td { background: #1a1a30; }
+    .quality-badge { padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: .85rem; }
+    .q-1080 { background: #3d1f8c; color: #c8b8ff; }
+    .q-720  { background: #1f4d8c; color: #b8d8ff; }
+    .q-480  { background: #1f6b3b; color: #b8ffd8; }
+    .q-other{ background: #3a3a5c; color: #c0c0e0; }
+    .dl-btn { display: inline-block; padding: 6px 16px; background: #5a3faa; color: white; border-radius: 6px; font-size: .9rem; }
+    .dl-btn:hover { background: #7c5cbf; }
+    .dl-btn.mega { background: #c0392b; }
+    .dl-btn.mega:hover { background: #e74c3c; }
+
+    /* Hero */
+    .anime-hero { display: flex; gap: 24px; margin-bottom: 32px; align-items: flex-start; }
+    .anime-hero img { width: 200px; border-radius: 10px; flex-shrink: 0; }
+    .anime-hero h1 { font-size: 1.6rem; color: #c8b8ff; margin-bottom: 10px; }
+    .anime-hero p { color: #a0a0c0; line-height: 1.6; }
+
+    /* Section heading */
+    h2 { margin: 24px 0 14px; font-size: 1.2rem; color: #a98fe0; border-left: 4px solid #5a3faa; padding-left: 10px; }
+
+    /* Loader */
+    .msg { text-align: center; color: #6060a0; padding: 60px 20px; font-size: 1.1rem; }
+
+    /* Server icon */
+    .server-name { display: flex; align-items: center; gap: 6px; }
+    .srv-icon { font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="/">🎌 Anime Downloader</a>
+  <form class="search-form" method="get" action="/search">
+    <input name="q" placeholder="Search anime..." value="{{ query | default('') }}">
+    <button type="submit">Search</button>
+  </form>
+</nav>
+<main>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

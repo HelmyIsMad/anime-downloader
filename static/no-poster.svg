@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450">
+  <rect width="300" height="450" fill="#17172a"/>
+  <rect x="12" y="12" width="276" height="426" rx="12" fill="none" stroke="#2a2a45" stroke-width="2"/>
+  <text x="150" y="210" text-anchor="middle" fill="#5a3faa" font-family="Segoe UI, sans-serif" font-size="48">🎌</text>
+  <text x="150" y="255" text-anchor="middle" fill="#7070a0" font-family="Segoe UI, sans-serif" font-size="16">No Poster</text>
+</svg>

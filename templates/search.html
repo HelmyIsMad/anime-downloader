@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Search: {{ query }}{% endblock %}
+{% block content %}
+<h2>Search results for: "{{ query }}" {% if results %}<span style="font-size:.9rem;color:#7070a0;font-weight:normal;">({{ results | length }})</span>{% endif %}</h2>
+
+{% if error %}
+  <div class="msg">❌ {{ error }}</div>
+{% elif results %}
+  <div class="cards-grid">
+    {% for anime in results %}
+    <a class="anime-card" href="/anime?url={{ anime.url | urlencode }}">
+      <img src="{{ anime.poster or '/static/no-poster.svg' }}" alt="{{ anime.title }}" loading="lazy"
+           referrerpolicy="no-referrer"
+           onerror="this.onerror=null;this.src='/static/no-poster.svg'">
+      <div class="info">
+        <div class="title" title="{{ anime.title }}">{{ anime.title }}</div>
+        {% if anime.type %}<span class="badge">{{ anime.type }}</span>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="msg">No results found for "{{ query }}"</div>
+{% endif %}
+{% endblock %}

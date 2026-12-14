@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ detail.title or "Anime" }}{% endblock %}
+{% block content %}
+
+{% if error %}
+  <div class="msg">❌ {{ error }}</div>
+{% else %}
+
+<div class="anime-hero">
+  <img src="{{ detail.poster }}" alt="{{ detail.title }}"
+       referrerpolicy="no-referrer"
+       onerror="this.style.display='none'">
+  <div>
+    <h1>{{ detail.title }}</h1>
+    <p>{{ detail.synopsis[:400] }}{% if detail.synopsis|length > 400 %}...{% endif %}</p>
+  </div>
+</div>
+
+<h2>Episodes ({{ detail.episodes | length }})</h2>
+{% if detail.episodes %}
+
+{% set first_ep = detail.episodes[0].number or 1 %}
+{% set last_ep = detail.episodes[-1].number or (detail.episodes | length) %}
+
+<div id="auto-dl-panel" style="background:#17172a;border:1px solid #2a2a45;border-radius:10px;padding:18px;margin-bottom:20px;">
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;">
+    <div>
+      <label for="ep-from" style="display:block;font-size:.85rem;color:#a98fe0;margin-bottom:6px;">From Episode</label>
+      <input id="ep-from" type="number" min="1" value="{{ first_ep }}"
+             style="width:100px;padding:8px 10px;border-radius:8px;border:1px solid #3a3a5c;background:#0f0f1f;color:#e0e0f0;font-size:.95rem;">
+    </div>
+    <div>
+      <label for="ep-to" style="display:block;font-size:.85rem;color:#a98fe0;margin-bottom:6px;">To Episode</label>
+      <input id="ep-to" type="number" min="1" value="{{ last_ep }}"
+             style="width:100px;padding:8px 10px;border-radius:8px;border:1px solid #3a3a5c;background:#0f0f1f;color:#e0e0f0;font-size:.95rem;">
+    </div>
+    <div style="flex:1;min-width:220px;">
+      <label for="dl-client" style="display:block;font-size:.85rem;color:#a98fe0;margin-bottom:6px;">Download Client</label>
+      <select id="dl-client"
+              style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #3a3a5c;background:#0f0f1f;color:#e0e0f0;font-size:.95rem;">
+        {% for c in clients %}
+        <option value="{{ c.id }}" {% if not c.available %}disabled{% endif %}>
+          {{ c.name }}{% if not c.available %} (Unavailable){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button id="start-auto-dl" type="button" class="dl-btn" style="border:none;cursor:pointer;padding:9px 18px;font-size:.95rem;">
+        ⬇ Start Auto Download
+      </button>
+      <button id="cancel-auto-dl" type="button" class="dl-btn mega" style="border:none;cursor:pointer;padding:9px 14px;font-size:.95rem;display:none;">
+        ✖ Cancel
+      </button>
+    </div>
+  </div>
+  <p style="color:#8080a8;font-size:.82rem;margin-top:10px;">
+    Prioritizes lowest quality first (480p SD → 720p HD → 1080p FHD) across all hosts and falls back automatically. Saved to <code>downloads/</code>.
+  </p>
+
+  <div id="blkom-auth-box" style="margin-top:12px;padding:10px 12px;background:#121224;border:1px solid #2a2a45;border-radius:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+    <span style="font-size:.82rem;color:#a98fe0;">blkom.com (fallback):</span>
+    <button id="capture-blkom-btn" type="button" class="dl-btn" style="background:#2a4a7a;border:none;cursor:pointer;padding:5px 12px;font-size:.8rem;">🌐 Open Browser &amp; Capture Token</button>
+    <span id="blkom-status-msg" style="font-size:.78rem;color:#8080a8;"></span>
+  </div>
+
+  <div id="job-status-box" style="display:none;margin-top:16px;border-top:1px solid #2a2a45;padding-top:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+      <span id="job-summary" style="font-weight:600;color:#c8b8ff;"></span>
+      <span id="job-dir" style="font-size:.8rem;color:#8080a8;direction:ltr;"></span>
+    </div>
+    <div style="background:#0f0f1f;border-radius:6px;height:8px;overflow:hidden;margin-bottom:12px;">
+      <div id="job-bar" style="height:100%;width:0%;background:#5a3faa;transition:width .3s;"></div>
+    </div>
+    <div id="job-episodes" style="max-height:320px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div class="ep-list">
+  {% for ep in detail.episodes %}
+  <a class="ep-btn" href="/episode?url={{ ep.url | urlencode }}">
+    Episode {{ ep.number or loop.index }}
+  </a>
+  {% endfor %}
+</div>
+
+<script>
+(() => {
+  const animeUrl = {{ anime_url | tojson }};
+  const startBtn = document.getElementById("start-auto-dl");
+  const cancelBtn = document.getElementById("cancel-auto-dl");
+  const statusBox = document.getElementById("job-status-box");
+  const summaryEl = document.getElementById("job-summary");
+  const dirEl = document.getElementById("job-dir");
+  const barEl = document.getElementById("job-bar");
+  const epsEl = document.getElementById("job-episodes");
+
+  let activeJobId = null;
+  let pollTimer = null;
+
+  const STATUS_LABELS = {
+    pending: "⏳ Pending",
+    resolving: "🔍 Resolving",
+    downloading: "⬇ Downloading",
+    done: "✅ Done",
+    skipped: "⏭ Skipped",
+    failed: "❌ Failed",
+    cancelled: "🚫 Cancelled"
+  };
+
+  function renderJob(job) {
+    statusBox.style.display = "block";
+    const doneCount = job.finished + job.failed;
+    const pct = job.total ? Math.round((doneCount / job.total) * 100) : 0;
+    barEl.style.width = pct + "%";
+    summaryEl.textContent = `Status: ${job.status} — ${job.finished}/${job.total} completed` + (job.failed ? ` (${job.failed} failed)` : "");
+    dirEl.textContent = job.output_dir;
+
+    const rows = job.episodes.map(ep => {
+      const st = STATUS_LABELS[ep.status] || ep.status;
+      const meta = [ep.quality, ep.server, ep.client_used].filter(Boolean).join(" • ");
+      const prog = ep.status === "downloading" ? ` (${ep.progress}%)` : "";
+      const note = ep.error ? `<div style="color:#e57373;font-size:.78rem;">${ep.error}</div>` : "";
+      return `<tr>
+        <td style="padding:6px 10px;">Episode ${ep.number}</td>
+        <td style="padding:6px 10px;">${st}${prog}</td>
+        <td style="padding:6px 10px;font-size:.85rem;color:#a0a0c8;">${meta || "—"}</td>
+        <td style="padding:6px 10px;font-size:.82rem;">${ep.filename || "—"}${note}</td>
+      </tr>`;
+    }).join("");
+
+    epsEl.innerHTML = `<table style="margin-top:0;font-size:.9rem;">
+      <thead><tr><th>Episode</th><th>Status</th><th>Quality / Host / Client</th><th>File</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
+    const isRunning = job.status === "running";
+    startBtn.disabled = isRunning;
+    cancelBtn.style.display = isRunning ? "inline-block" : "none";
+    if (!isRunning && pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  async function pollJob(jobId) {
+    try {
+      const r = await fetch(`/api/jobs/${jobId}`);
+      if (!r.ok) return;
+      const job = await r.json();
+      renderJob(job);
+    } catch (_) {}
+  }
+
+  function startPolling(jobId) {
+    activeJobId = jobId;
+    if (pollTimer) clearInterval(pollTimer);
+    pollJob(jobId);
+    pollTimer = setInterval(() => pollJob(jobId), 1500);
+  }
+
+  startBtn.addEventListener("click", async () => {
+    const epFrom = parseInt(document.getElementById("ep-from").value, 10);
+    const epTo = parseInt(document.getElementById("ep-to").value, 10);
+    const client = document.getElementById("dl-client").value;
+    startBtn.disabled = true;
+    try {
+      const r = await fetch("/api/auto-download", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({anime_url: animeUrl, ep_from: epFrom, ep_to: epTo, client})
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        alert(data.error || "فشل بدء التحميل");
+        startBtn.disabled = false;
+        return;
+      }
+      renderJob(data);
+      startPolling(data.job_id);
+    } catch (e) {
+      alert("خطأ في الاتصال: " + e);
+      startBtn.disabled = false;
+    }
+  });
+
+  cancelBtn.addEventListener("click", async () => {
+    if (!activeJobId) return;
+    await fetch(`/api/jobs/${activeJobId}/cancel`, {method: "POST"});
+    pollJob(activeJobId);
+  });
+
+  // Reconnect if there is already a job for this anime
+  fetch("/api/jobs").then(r => r.json()).then(jobs => {
+    const match = jobs.find(j => j.anime_url === animeUrl);
+    if (match) {
+      renderJob(match);
+      if (match.status === "running") startPolling(match.job_id);
+    }
+  }).catch(() => {});
+
+  // blkom.com cf_clearance session controls
+  const blkomMsg = document.getElementById("blkom-status-msg");
+  fetch("/api/blkom/status").then(r => r.json()).then(s => {
+    blkomMsg.textContent = s.configured ? "✅ Token saved" : "Not configured";
+  }).catch(() => {});
+
+  document.getElementById("capture-blkom-btn").addEventListener("click", async () => {
+    const btn = document.getElementById("capture-blkom-btn");
+    btn.disabled = true;
+    blkomMsg.textContent = "⏳ Complete the challenge in the browser window...";
+    try {
+      const r = await fetch("/api/blkom/capture", {method: "POST"});
+      const data = await r.json();
+      blkomMsg.textContent = data.configured ? "✅ Token captured & saved" : ("❌ " + (data.error || "Failed"));
+    } catch (e) {
+      blkomMsg.textContent = "❌ " + e;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+{% else %}
+<div class="msg">No episodes available</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

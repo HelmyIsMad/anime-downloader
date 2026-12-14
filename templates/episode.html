@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Download Links{% endblock %}
+{% block content %}
+
+{% if error %}
+  <div class="msg">❌ {{ error }}</div>
+{% else %}
+
+<h2>Episode Download Links</h2>
+<p style="color:#7070a0;margin-bottom:16px;">Source: {{ ep_url }}</p>
+
+{% if links %}
+<table>
+  <thead>
+    <tr>
+      <th>Quality</th>
+      <th>Host</th>
+      <th>Language</th>
+      <th>Download</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for link in links %}
+    <tr>
+      <td>
+        {% set q = link.quality %}
+        {% if "1080" in q %}<span class="quality-badge q-1080">{{ q }}</span>
+        {% elif "720" in q %}<span class="quality-badge q-720">{{ q }}</span>
+        {% elif "480" in q %}<span class="quality-badge q-480">{{ q }}</span>
+        {% else %}<span class="quality-badge q-other">{{ q }}</span>{% endif %}
+      </td>
+      <td>
+        <span class="server-name">
+          {% if "mega" in link.server.lower() %}<span class="srv-icon">☁️</span>
+          {% elif "mediafire" in link.server.lower() %}<span class="srv-icon">🔥</span>
+          {% elif "mp4upload" in link.server.lower() %}<span class="srv-icon">📦</span>
+          {% elif "drive" in link.server.lower() %}<span class="srv-icon">🗂️</span>
+          {% else %}<span class="srv-icon">🌐</span>{% endif %}
+          {{ link.server }}
+        </span>
+      </td>
+      <td>{{ link.lang }}</td>
+      <td>
+        {% if "mega.nz" in link.url %}
+          <a class="dl-btn mega" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+            ⬇ Mega
+          </a>
+        {% elif "witanime://" in link.url %}
+          {% if link.server in ["mediafire", "mp4upload", "uqload"] %}
+            <a class="dl-btn" href="/api/download?url={{ link.url | urlencode }}">
+              ⬇ Direct Download
+            </a>
+          {% else %}
+            <a class="dl-btn" style="background:#2a4a7a;" href="/api/download?url={{ link.url | urlencode }}" target="_blank" rel="noopener noreferrer">
+              🔗 Open Host
+            </a>
+          {% endif %}
+        {% elif "mp4upload" in link.url or "uqload" in link.url or "mediafire" in link.url %}
+          <a class="dl-btn" href="/api/download?url={{ link.url | urlencode }}">
+            ⬇ Direct Download
+          </a>
+          <a class="dl-btn" style="margin-right:6px;background:#2a4a7a;" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+            🔗 Page
+          </a>
+        {% else %}
+          <a class="dl-btn" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+            ⬇ Download
+          </a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div style="margin-top:24px;padding:16px;background:#17172a;border-radius:8px;color:#8080a0;font-size:.9rem;">
+  <strong>Notes:</strong>
+  <ul style="margin-top:8px;padding-left:20px;line-height:1.8;">
+    <li><strong>Mega</strong> links open on Mega.nz — use MEGASync or your browser.</li>
+    <li><strong>Direct Download</strong> attempts to extract and stream the direct MP4/ZIP file.</li>
+    <li>If a direct link fails, use <strong>Page</strong> / <strong>Open Host</strong> to open it manually.</li>
+  </ul>
+</div>
+
+{% else %}
+<div class="msg">No download links available for this episode</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
